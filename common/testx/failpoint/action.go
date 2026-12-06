@@ -2,7 +2,7 @@ package failpoint
 
 import "fmt"
 
-// Action is what a failpoint does when it executes.
+// Action is what a failpoint or rule does when it executes.
 type Action int32
 
 const (
@@ -13,6 +13,10 @@ const (
 	ActionCall
 	ActionBlock
 	ActionPause
+	// ActionOn, ActionError, and ActionDelay describe fires of switch, error, and delay rules.
+	ActionOn
+	ActionError
+	ActionDelay
 )
 
 func (a Action) String() string {
@@ -27,6 +31,12 @@ func (a Action) String() string {
 		return "Block"
 	case ActionPause:
 		return "Pause"
+	case ActionOn:
+		return "On"
+	case ActionError:
+		return "Error"
+	case ActionDelay:
+		return "Delay"
 	default:
 		return fmt.Sprintf("Action(%d)", int32(a))
 	}
