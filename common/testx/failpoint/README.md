@@ -9,6 +9,8 @@ production runs, the question costs one nil check.
 Every failpoint has a key: a unique name and a description of where it fires and what tests use it
 for. A switch is either on or off and carries no value. A fault key, declared with `NewFaultKey`, is the call site of an injected
 error: `Fail(ctx, registry, scope...)` or `FailWith(ctx, registry, arg, scope...)` returns the error
+that a test configures, or nil. A fault key, declared with `NewFaultKey`, is the call site of an injected
+error: `Fail(ctx, registry, scope...)` or `FailWith(ctx, registry, arg, scope...)` returns the error
 that a test configures, or nil.
 
 ```go
@@ -111,6 +113,7 @@ never fired, so a wrong key or scope can't make a test pass without testing anyt
 the scopes that the key was executed in instead, to show what the call site reported. Pass
 `failpointtest.MayNotFire()` if the test may legitimately never reach it. `fp.Disable()` turns the
 failpoint off in the middle of a test. A failpoint is off until the test calls `On`. For a fault key, `Inject` returns a
+`*Failpoint[error]` and `Return(err)` makes `Fail` return the error. For a fault key, `Inject` returns a
 `*Failpoint[error]` and `Return(err)` makes `Fail` return the error.
 
 ### Actions

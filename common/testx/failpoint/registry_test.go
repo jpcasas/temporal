@@ -149,6 +149,77 @@ func (s *registrySuite) TestSwitchAndFaultWithSameName() {
 	s.ErrorIs(testFault.Fail(s.Context(), registry), faultErr)
 }
 
+func (s *registrySuite) TestSwitchAndHookWithSameName() {
+	registry := failpoint.NewRegistry()
+	key := failpoint.NewHookKey[bool](testSwitch.Name())
+	hook := failpoint.New(key)
+	hook.Return(true)
+	registry.Set(hook, failpoint.AnyScope)
+
+	s.False(registry.Configured())
+	s.Nil(registry.Get(testSwitch, failpoint.AnyScope))
+	s.False(testSwitch.Trip(registry))
+	s.Zero(hook.TotalFires())
+
+	s.NoError(registry.SetRules(failpoint.RuleSet{Rules: []failpoint.Rule{
+		{Key: failpoint.KeyPattern(testSwitch.Name()), ActivationProbability: 1, Probability: 1},
+	}}))
+	hook.Disable()
+	s.True(testSwitch.Trip(registry))
+	_, ok := key.Execute(registry)
+	s.False(ok, "the hook does not use the switch's rule")
+
+	fp := failpoint.New(testSwitch).On()
+	registry.Set(fp, failpoint.AnyScope)
+	s.Same(hook, registry.Get(key, failpoint.AnyScope))
+	hook.Return(true)
+	value, ok := key.Execute(registry)
+	s.Equal([2]bool{true, true}, [2]bool{value, ok})
+
+	registry.Delete(key, failpoint.AnyScope)
+	s.Same(fp, registry.Get(testSwitch, failpoint.AnyScope))
+	s.Nil(registry.Get(key, failpoint.AnyScope))
+}
+
+func (s *registrySuite) TestFaultAndHookWithSameName() {
+	registry := failpoint.NewRegistry()
+	key := failpoint.NewHookKey[error](testFault.Name())
+	hook := failpoint.New(key)
+	hookErr := errors.New("hook value")
+	hook.Return(hookErr)
+	registry.Set(hook, failpoint.AnyScope)
+
+	s.False(registry.Configured())
+	s.Nil(registry.Get(testFault, failpoint.AnyScope))
+	s.NoError(testFault.Fail(s.Context(), registry))
+	s.Zero(hook.TotalFires())
+
+	fault := failpoint.New(testFault)
+	faultErr := errors.New("fault error")
+	fault.Return(faultErr)
+	removeFault := registry.Set(fault, failpoint.AnyScope)
+	s.Same(hook, registry.Get(key, failpoint.AnyScope))
+	s.ErrorIs(testFault.Fail(s.Context(), registry), faultErr)
+	value, ok := key.Execute(registry)
+	s.True(ok)
+	s.ErrorIs(value, hookErr)
+
+	removeFault()
+	s.NoError(testFault.Fail(s.Context(), registry))
+	s.True(registry.Configured())
+}
+
+func (s *registrySuite) TestNonemptyRulesConfigureRegistry() {
+	registry := failpoint.NewRegistry()
+	s.NoError(registry.SetRules(failpoint.RuleSet{}))
+	s.False(registry.Configured())
+
+	set := failpoint.RuleSet{Rules: []failpoint.Rule{{Key: "*"}}}
+	s.NoError(registry.SetRules(set))
+	s.True(registry.ClearRules(set))
+	s.True(registry.Configured())
+}
+
 func (s *registrySuite) TestSetRejectsNilAndEmptyKey() {
 	registry := failpoint.NewRegistry()
 	fp := failpoint.New(testSwitch)

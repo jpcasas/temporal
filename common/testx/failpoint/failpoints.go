@@ -1,4 +1,4 @@
-// Package failpoint switches branches and injects errors at named points in code under test.
+// Package failpoint switches branches, injects errors, and supplies test values at named points in code under test.
 package failpoint
 
 import (
@@ -158,12 +158,12 @@ func (f *Failpoint[T]) Wait(ctx context.Context) error {
 }
 
 // execute snapshots the configuration so callbacks and waits run without the failpoint lock.
-func (f *Failpoint[T]) execute(ctx context.Context, arg any) (T, error) {
+func (f *Failpoint[T]) execute(ctx context.Context, arg any) (T, bool, error) {
 	var zero T
 	f.mu.Lock()
 	if f.config.action == ActionNone {
 		f.mu.Unlock()
-		return zero, nil
+		return zero, false, nil
 	}
 	f.totalFires++
 	config := f.config
@@ -175,13 +175,13 @@ func (f *Failpoint[T]) execute(ctx context.Context, arg any) (T, error) {
 
 	switch config.action {
 	case ActionReturn:
-		return config.value, nil
+		return config.value, true, nil
 	case ActionCall:
-		return config.callback(ctx, arg), nil
+		return config.callback(ctx, arg), true, nil
 	case ActionBlock, ActionPause:
-		return zero, config.wait(ctx)
+		return zero, true, config.wait(ctx)
 	default:
-		return zero, nil
+		return zero, false, nil
 	}
 }
 

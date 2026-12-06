@@ -41,6 +41,23 @@ func (s *keySuite) TestFaultKey() {
 	}
 }
 
+func (s *keySuite) TestHookKey() {
+	key := failpoint.NewHookKey[string]("test.hook")
+	s.Equal("test.hook", key.Name())
+	s.Equal("test.hook", key.String())
+
+	registry := failpoint.NewRegistry()
+	s.ErrorContains(registry.SetRules(failpoint.RuleSet{Rules: []failpoint.Rule{
+		{Key: "test.hook", ActivationProbability: 1, Probability: 1},
+	}}), `key "test.hook" is not declared`)
+	s.NoError(registry.SetRules(failpoint.RuleSet{Rules: []failpoint.Rule{
+		{Key: "test.*", ActivationProbability: 1, Probability: 1},
+	}}))
+	value, ok := key.Execute(registry)
+	s.Empty(value)
+	s.False(ok)
+}
+
 func (s *keySuite) TestNewSwitchPanics() {
 	s.Run("duplicate name", func(s *keySuite) {
 		s.Panics(func() { failpoint.NewSwitch("test.switch", "test key") })
